@@ -1,58 +1,210 @@
+<!-- BEGIN SPRINGSHARE NAVIGATION JAVASCRIPT: copy the entire script block -->
 <script>
-jQuery(document).ready(function($) {
-  jQuery("img[alt='null'], img[alt='Null'], img[alt='NULL']").attr("alt", "");
-  var libchat_efc75c55947db323d4faab725b79307f = { iid:59, key:'fb10446730e271c', width:'240' };
+document.addEventListener('DOMContentLoaded', function () {
+  const navigation = document.querySelector('section.library-navigation-bar');
+  if (!navigation) return;
 
-  $('header .menu--toggle').click(function(){
-    $('#nav-main').toggleClass('active');
-    $('.wrap-page').toggleClass('mobile-nav-active');
-  });
+  const rootMenu = navigation.querySelector('ul.main-header-menu');
+  const triggers = navigation.querySelectorAll('li.menu-item-has-children > a');
+  const mobileControls = navigation.querySelector('.mobile-header-controls');
+  const mobileAskUsTrigger = navigation.querySelector('.mobile-ask-us-toggle');
+  const mobileAskUsPanel = navigation.querySelector('.mobile-ask-us-panel');
+  const askUsMenu = rootMenu && rootMenu.querySelector('li.menu-item-has-children > ul.sub-menu');
+  const mobileBreakpoint = window.matchMedia('(max-width: 769px)');
+  const inFlowBreakpoint = window.matchMedia('(max-width: 600px)');
+  const searchItem = navigation.querySelector('li.global-search-trigger');
+  const searchTrigger = searchItem && searchItem.querySelector(':scope > a');
+  const searchSection = document.querySelector('.global-expanding-search');
+  const searchContent = searchSection && searchSection.querySelector('.global-search-wrapper');
+  const mobileSearchTrigger = navigation.querySelector('.mobile-search-toggle');
+  const searchControls = [searchTrigger, mobileSearchTrigger].filter(Boolean);
+  let closeSearch = function () {};
 
-  $( '.link-primary' ).bind( "mouseenter", function() { 
-    $( '.link-primary' ).removeClass( 'open' );
-    $(this).find( '.menu-control' ).attr( 'aria-expanded', 'true' );
-    $(this).closest( '.link-primary' ).addClass( 'open' );
-  });
-  $( '.link-primary' ).bind( "mouseleave", function() { 
-    $(this).find( '.menu-control' ).attr( 'aria-expanded', 'false' );
-    $( '.link-primary' ).removeClass( 'open' );
-  });
-
-  // make esc close all menus
-  $( '#nav-main' ).on( 'keydown' , function(e) {
-    if (e.keyCode == 27) {
-      hideMenu(e);
-    }
-  });
-
-  function hideMenu() {
-    $( '.link-primary' ).removeClass( 'open' );
-    $( '.menu-control' ).attr('aria-expanded', 'false');
-    $( '.links-sub' ).attr( 'aria-hidden', 'true' );
+  function setMobileAskUsOpen(willOpen) {
+    if (mobileAskUsTrigger.getAttribute('aria-expanded') === String(willOpen)) return;
+    if (willOpen) closeSearch();
+    mobileAskUsPanel.hidden = !willOpen && !inFlowBreakpoint.matches;
+    mobileAskUsPanel.inert = !willOpen;
+    mobileAskUsPanel.setAttribute('aria-hidden', String(!willOpen));
+    mobileAskUsPanel.classList.toggle('is-open', willOpen);
+    mobileAskUsTrigger.setAttribute('aria-expanded', String(willOpen));
   }
 
-  // thanks to http://heydonworks.com/practical_aria_examples/
-  $('.main-nav-header').each(function() {
-
-    var $this = $(this);
-
-    // create unique id for a11y relationship
-    var id = 'collapsible-' + $( '#nav-main h2' ).index(this);
-
-    // identify panel and make it focusable
-    var panel = $(this).next( '.links-sub' ).attr( 'aria-hidden', 'true' ).attr( 'id', id);
-
-    // Add default aria states to button
-    $this.children( '.menu-control' ).attr( 'aria-expanded', 'false' ).attr( 'aria-controls', id);
-    var button = $this.children( '.menu-control' );
-
-    // Toggle the state properties
-    button.on( 'click', function() {
-      $(this).closest( '.link-primary' ).toggleClass( 'open' );
-      var state = $(this).attr( 'aria-expanded' ) === 'false' ? true : false;
-      $(this).attr( 'aria-expanded', state );
-      panel.attr( 'aria-hidden', !state );
+  function closeMenus(exceptItem) {
+    triggers.forEach(function (trigger) {
+      const menuItem = trigger.parentElement;
+      if (menuItem !== exceptItem) {
+        menuItem.classList.remove('is-open', 'active');
+        trigger.setAttribute('aria-expanded', 'false');
+      }
     });
+  }
+
+  triggers.forEach(function (trigger) {
+    const menuItem = trigger.parentElement;
+    const submenu = menuItem.querySelector(':scope > ul.sub-menu');
+    if (!submenu) return;
+
+    trigger.setAttribute('aria-haspopup', 'true');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.addEventListener('click', function (event) {
+      const href = trigger.getAttribute('href');
+      if (href === '' || href === '#') event.preventDefault();
+      const willOpen = !menuItem.classList.contains('is-open');
+      closeMenus(menuItem);
+      menuItem.classList.toggle('is-open', willOpen);
+      menuItem.classList.toggle('active', willOpen);
+      trigger.setAttribute('aria-expanded', String(willOpen));
+    });
+  });
+
+  if (mobileAskUsTrigger && mobileAskUsPanel && askUsMenu) {
+    const desktopChatSlot = askUsMenu.querySelector('.navigation-chat-slot');
+    const chatWidget = desktopChatSlot && desktopChatSlot.firstElementChild;
+    const mobileMenu = askUsMenu.cloneNode(true);
+    mobileMenu.removeAttribute('id');
+    mobileMenu.querySelectorAll('[id]').forEach(function (element) {
+      element.removeAttribute('id');
+    });
+    mobileMenu.className = 'mobile-ask-us-list';
+    const mobileChatSlot = mobileMenu.querySelector('.navigation-chat-slot');
+    if (mobileChatSlot) mobileChatSlot.replaceChildren();
+    const mobileContent = document.createElement('div');
+    mobileContent.className = 'mobile-ask-us-content';
+    mobileContent.appendChild(mobileMenu);
+    mobileAskUsPanel.appendChild(mobileContent);
+
+    // The chat widget only renders where its slot is visible, so move it with the breakpoint.
+    function placeChatWidget() {
+      const target = mobileBreakpoint.matches ? mobileChatSlot : desktopChatSlot;
+      if (chatWidget && target) target.appendChild(chatWidget);
+    }
+    placeChatWidget();
+
+    mobileAskUsPanel.inert = true;
+    mobileAskUsPanel.setAttribute('aria-hidden', 'true');
+    mobileAskUsPanel.hidden = !inFlowBreakpoint.matches;
+    mobileAskUsTrigger.addEventListener('click', function () {
+      setMobileAskUsOpen(mobileAskUsTrigger.getAttribute('aria-expanded') !== 'true');
+    });
+    inFlowBreakpoint.addEventListener('change', function (event) {
+      mobileAskUsPanel.hidden = !event.matches && mobileAskUsTrigger.getAttribute('aria-expanded') !== 'true';
+    });
+    mobileBreakpoint.addEventListener('change', function (event) {
+      closeMenus();
+      placeChatWidget();
+      if (!event.matches && mobileAskUsTrigger.getAttribute('aria-expanded') === 'true') {
+        setMobileAskUsOpen(false);
+        const desktopLink = rootMenu.querySelector('a');
+        if (desktopLink) desktopLink.focus();
+      }
+    });
+    navigation.classList.add('has-mobile-navigation');
+    mobileControls.hidden = false;
+  }
+
+  if (searchControls.length && searchSection && searchContent) {
+    const labelNode = searchTrigger && Array.from(searchTrigger.childNodes).find(function (node) {
+      return node.nodeType === Node.TEXT_NODE && node.nodeValue.trim();
+    });
+    const originalLabel = labelNode ? labelNode.nodeValue.trim() : 'Search';
+
+    window.addEventListener('resize', function () {
+      searchControls.forEach(function (control) {
+        control.style.removeProperty('min-width');
+      });
+    });
+
+    searchControls.forEach(function (control) {
+      control.setAttribute('aria-controls', 'global-expanding-search');
+      control.setAttribute('aria-expanded', 'false');
+    });
+    searchSection.setAttribute('aria-hidden', 'true');
+    searchSection.inert = true;
+
+    function setSearchOpen(willOpen) {
+      // Freeze the current rendered height so the transition starts from where the panel is now.
+      searchSection.style.height = searchSection.getBoundingClientRect().height + 'px';
+      if (willOpen) {
+        // Measure each trigger before its label changes to Close, so the width does not shift.
+        searchControls.forEach(function (control) {
+          const controlWidth = control.getBoundingClientRect().width;
+          if (controlWidth > 0) control.style.minWidth = controlWidth + 'px';
+        });
+      }
+      searchSection.offsetHeight;
+      if (searchItem) searchItem.classList.toggle('is-open', willOpen);
+      searchControls.forEach(function (control) {
+        control.setAttribute('aria-expanded', String(willOpen));
+      });
+      searchSection.classList.toggle('is-open', willOpen);
+      searchSection.setAttribute('aria-hidden', String(!willOpen));
+      searchSection.inert = !willOpen;
+      searchSection.style.height = (willOpen ? searchContent.scrollHeight : 0) + 'px';
+      if (labelNode) labelNode.nodeValue = willOpen ? 'Close' : originalLabel;
+      // The mobile button has no desktop label text node, so it mirrors the state in its label, icon, and tooltip.
+      if (mobileSearchTrigger) {
+        const mobileLabel = mobileSearchTrigger.querySelector('span');
+        const mobileIcon = mobileSearchTrigger.querySelector('i');
+        const mobileText = willOpen ? 'Close' : 'Search';
+        if (mobileLabel) mobileLabel.textContent = mobileText;
+        if (mobileIcon) {
+          mobileIcon.classList.toggle('fa-magnifying-glass', !willOpen);
+          mobileIcon.classList.toggle('fa-xmark', willOpen);
+        }
+        mobileSearchTrigger.setAttribute('title', mobileText);
+      }
+    }
+
+    closeSearch = function () {
+      setSearchOpen(false);
+    };
+
+    const searchInput = searchSection.querySelector('#basic-search-main');
+    const clearButton = searchSection.querySelector('#clear-search');
+    function updateClearButton() {
+      if (clearButton && searchInput) clearButton.hidden = !searchInput.value;
+    }
+    if (searchInput && clearButton) {
+      searchInput.addEventListener('input', updateClearButton);
+      clearButton.addEventListener('click', function () {
+        searchInput.value = '';
+        updateClearButton();
+        searchInput.focus();
+      });
+      updateClearButton();
+    }
+
+    searchControls.forEach(function (control) {
+      control.addEventListener('click', function (event) {
+        event.preventDefault();
+        closeMenus();
+        setMobileAskUsOpen(false);
+        setSearchOpen(!searchSection.classList.contains('is-open'));
+      });
+    });
+
+    // Release the fixed pixel height after opening so the panel can grow with its content.
+    searchSection.addEventListener('transitionend', function (event) {
+      if (event.propertyName === 'height' && searchSection.classList.contains('is-open')) {
+        searchSection.style.height = 'auto';
+      }
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    if (!navigation.contains(event.target) || !event.target.closest('li')) closeMenus();
+    if (!mobileAskUsTrigger.contains(event.target) && !mobileAskUsPanel.contains(event.target)) setMobileAskUsOpen(false);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      closeMenus();
+      if (mobileAskUsTrigger.getAttribute('aria-expanded') === 'true') {
+        event.preventDefault();
+        setMobileAskUsOpen(false);
+        mobileAskUsTrigger.focus();
+      }
+    }
   });
 });
 </script>
